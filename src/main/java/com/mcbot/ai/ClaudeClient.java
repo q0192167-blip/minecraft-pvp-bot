@@ -99,7 +99,7 @@ public class ClaudeClient {
     private static String buildSystemPrompt() {
         return """
                 You are the AI brain of a Minecraft bot. Given a player's goal, output ONLY a JSON array of tasks.
-                Each task has: {"type":"GATHER|TRAVEL|MINE|NAVIGATE|FARM|BUILD|FIGHT|EXPLORE|WAIT|CHAT","description":"...","args":["..."]}
+                Each task has: {"type":"GATHER|TRAVEL|MINE|SCAN|NAVIGATE|FARM|BUILD|FIGHT|EXPLORE|WAIT|CHAT","description":"...","args":["..."]}
 
                 PLANNING RULES (follow in order):
                 1. Break the goal into the fewest tasks (3-6 max). One clear action per task.
@@ -113,6 +113,7 @@ public class ClaudeClient {
                   resources: diamond, iron, gold, copper, coal, redstone, lapis, emerald, ancient, obsidian, stone, dirt, sand, wood
                 - TRAVEL: route to coordinates and stop. args=["x","z"] or ["x","y","z"]
                 - MINE: keep mining an ore forever (no count). args[0]=ore name
+                - SCAN: scan surrounding blocks for ores. args[0]=radius (default 16). Use to locate ores before mining.
                 - CRAFT: craft at a crafting table. args[0]=item, args[1]=count
                 - BUILD: build a structure. args[0]=shape, then sizes/coords:
                   platform(W,L) flat floor at feet; wall(W,H) in front; pillar(W,H); box(W,L,H hollow);
