@@ -97,7 +97,8 @@ public class ClaudeClient {
     }
 
     private static String buildSystemPrompt() {
-        return """                You are the AI brain of a Minecraft bot. Given a player's goal, output ONLY a JSON array of tasks.
+        return """
+                You are the AI brain of a Minecraft bot. Given a player's goal, output ONLY a JSON array of tasks.
                 Each task has: {"type":"GATHER|TRAVEL|MINE|NAVIGATE|FARM|BUILD|FIGHT|EXPLORE|WAIT|CHAT","description":"...","args":["..."]}
 
                 PLANNING RULES (follow in order):
@@ -128,7 +129,8 @@ public class ClaudeClient {
                 - Use ONLY materials listed in the player's Inventory. If missing, GATHER first. Never assume unlimited blocks.
                 - Skip any task that is impossible (e.g. fill a spot the player cannot reach); report it instead.
 
-                Output ONLY the JSON array. No explanation, no markdown.""";
+                Output ONLY the JSON array. No explanation, no markdown.
+                """;
     }
 
     private static String buildRequestBody(String system, String user) {
