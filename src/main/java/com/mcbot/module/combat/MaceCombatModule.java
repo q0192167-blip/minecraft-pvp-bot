@@ -50,6 +50,7 @@ public class MaceCombatModule extends Module {
     private double targetY = 0;
     private int stateTimer = 0;
     private int boostTimer = 0;
+    private long lastWarnTime = 0; // 报错冷却，避免每 tick 刷屏
 
     public MaceCombatModule() {
         super("MaceCombat", "Elytra climb → mace dive-bomb. One-shots most targets from height.", ModuleCategory.COMBAT);
@@ -85,18 +86,26 @@ public class MaceCombatModule extends Module {
     }
 
     // ── IDLE ──────────────────────────────────────────────────────────────
+    private void warnOnce(Minecraft client, String msg) {
+        long now = System.currentTimeMillis();
+        if (now - lastWarnTime > 5000) {
+            announce(client, msg);
+            lastWarnTime = now;
+        }
+    }
+
     private void tickIdle(Minecraft client) {
         Optional<LivingEntity> t = EntityUtil.getNearestTarget(client, TARGET_RANGE);
         if (t.isEmpty()) return;
 
         if (!InventoryUtil.hasInHotbar(client, Items.MACE)) {
-            announce(client, "§cMace: no mace on hotbar.");
+            warnOnce(client, "§cMace: no mace on hotbar.");
             return;
         }
         boolean hasElytra = client.player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA;
-        if (!hasElytra) { announce(client, "§cMace: no elytra equipped."); return; }
+        if (!hasElytra) { warnOnce(client, "§cMace: no elytra equipped."); return; }
         if (InventoryUtil.findInHotbar(client, Items.FIREWORK_ROCKET) < 0) {
-            announce(client, "§cMace: no firework rockets on hotbar.");
+            warnOnce(client, "§cMace: no firework rockets on hotbar.");
             return;
         }
 
