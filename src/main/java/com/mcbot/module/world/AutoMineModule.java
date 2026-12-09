@@ -126,5 +126,8 @@ public class AutoMineModule extends Module {
     public void mineEmeralds() { setTarget("emeralds", Blocks.EMERALD_ORE,  Blocks.DEEPSLATE_EMERALD_ORE); }
     public void mineAncient()  { setTarget("ancient debris", Blocks.ANCIENT_DEBRIS); }
     public void mineCoal()     { setTarget("coal",     Blocks.COAL_ORE,     Blocks.DEEPSLATE_COAL_ORE); }
+    public void mineCopper()   { setTarget("copper",   Blocks.COPPER_ORE,   Blocks.DEEPSLATE_COPPER_ORE); }
+    public void mineRedstone() { setTarget("redstone", Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE); }
+    public void mineLapis()    { setTarget("lapis",    Blocks.LAPIS_ORE,    Blocks.DEEPSLATE_LAPIS_ORE); }
     public void mineObsidian() { setTarget("obsidian", Blocks.OBSIDIAN); }
 }
