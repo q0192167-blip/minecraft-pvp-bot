@@ -71,7 +71,10 @@ public class BotBrainModule extends Module {
         }
 
         String inventory = buildInventorySummary(client);
-        pendingPlan = ClaudeClient.planTasks(goal, inventory);
+        String position = client.player.blockPosition().getX() + "," +
+                client.player.blockPosition().getY() + "," +
+                client.player.blockPosition().getZ();
+        pendingPlan = ClaudeClient.planTasks(goal, inventory, position);
         enable();
     }
 
