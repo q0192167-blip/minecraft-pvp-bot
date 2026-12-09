@@ -20,6 +20,11 @@ public final class BlockUtil {
         return world.getBlockState(pos).isAir();
     }
 
+    /** 位置是否可放置方块（空气，或草丛/雪/水等可被替换的方块） */
+    public static boolean isReplaceable(Level world, BlockPos pos) {
+        return world.getBlockState(pos).isAir() || world.getBlockState(pos).canBeReplaced();
+    }
+
     public static boolean isSolid(Level world, BlockPos pos) {
         return world.getBlockState(pos).blocksMotion();
     }
