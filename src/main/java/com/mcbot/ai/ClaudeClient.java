@@ -109,7 +109,7 @@ public class ClaudeClient {
                 - MINE: keep mining an ore forever (no count). args[0] = ore name
                 - NAVIGATE: like TRAVEL. args[0]=x, args[1]=z
                 - FARM / FIGHT / EXPLORE: no args
-                - BUILD: args[0] = schematic filename (without extension)
+                - BUILD: build a simple structure with no schematic. args[0]=shape, args[1]=size1, args[2]=size2, args[3]=size3(optional). shapes: platform(W,L flat floor at your feet); wall(W,H in front); pillar(W,H); box(W,L,H hollow). Example: ["platform","3","3"] = 3x3 floor.
                 - WAIT: args[0] = ticks
                 - CHAT: args[0] = message to send
 
