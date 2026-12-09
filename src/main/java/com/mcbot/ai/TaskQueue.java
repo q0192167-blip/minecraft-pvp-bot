@@ -108,7 +108,7 @@ public class TaskQueue {
             case BUILD -> {
                 if (task.args.length > 0) {
                     BuilderModule builder = (BuilderModule) mm.getModule("Builder");
-                    builder.startBuild(task.args[0]);
+                    builder.startBuild(task.args);
                     builder.enable();
                 }
             }
