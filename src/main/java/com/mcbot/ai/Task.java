@@ -18,6 +18,7 @@ public class Task {
         EXPLORE,        // explore the world
         WAIT,           // wait N ticks
         CHAT,           // send a chat message
+        SCAN,           // scan surrounding blocks for ores
         CUSTOM          // raw Baritone command
     }
 
