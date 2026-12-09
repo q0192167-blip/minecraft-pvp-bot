@@ -125,7 +125,8 @@ public class TaskQueue {
             }
             case CHAT -> {
                 if (task.args.length > 0 && client.player != null) {
-                    client.player.connection.sendChat(task.args[0]);
+                    // 报告只本地显示，不发服务器
+                    client.player.sendSystemMessage(Component.literal("[MC BOT] " + task.args[0]));
                 }
                 current.markComplete();
                 current = null;
