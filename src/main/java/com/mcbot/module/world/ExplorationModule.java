@@ -31,6 +31,7 @@ public class ExplorationModule extends Module {
     private boolean generatingSpiral = false;
 
     private String searchTarget = null; // e.g. "village", "stronghold", null = pure explore
+    private BlockPos exploreCenter = BlockPos.ZERO; // 探索中心 = 玩家启用时的位置
 
     public ExplorationModule() {
         super("Exploration", "Systematically explores the world using Baritone navigation.", ModuleCategory.WORLD);
@@ -41,6 +42,8 @@ public class ExplorationModule extends Module {
         visitedChunks.clear();
         spiral.clear();
         spiralRadius = 0; spiralLeg = 0; spiralSteps = 1; stepCount = 0;
+        Minecraft client = Minecraft.getInstance();
+        exploreCenter = client.player != null ? client.player.blockPosition() : BlockPos.ZERO;
         generateNextSpiralPoints(20);
     }
 
@@ -84,17 +87,17 @@ public class ExplorationModule extends Module {
     // ── Spiral generation (outward square spiral) ─────────────────────────
 
     private void generateNextSpiralPoints(int count) {
-        // Classic outward spiral: right, up, left, down, repeat with increasing step
+        // 从探索中心（玩家位置）向外螺旋
         int[] dx = {1, 0, -1, 0};
         int[] dz = {0, 1, 0, -1};
-        int x = (spiral.isEmpty() && visitedChunks.isEmpty()) ? 0 :
-                (spiral.isEmpty() ? 0 : spiral.peekLast().getX());
-        int z = spiral.isEmpty() ? 0 : spiral.peekLast().getZ();
+        BlockPos last = spiral.isEmpty() ? exploreCenter : spiral.peekLast();
+        int x = last.getX();
+        int z = last.getZ();
 
         for (int i = 0; i < count; i++) {
             x += dx[spiralLeg] * CHUNK_STEP;
             z += dz[spiralLeg] * CHUNK_STEP;
-            spiral.add(new BlockPos(x, 64, z));
+            spiral.add(new BlockPos(x, exploreCenter.getY(), z));
             stepCount++;
             if (stepCount >= spiralSteps) {
                 stepCount = 0;
