@@ -74,8 +74,11 @@ public class BuilderModule extends Module {
                     return false;
                 }
                 for (int x = minX; x <= maxX; x++)
-                    for (int z = minZ; z <= maxZ; z++)
-                        queue.add(new BlockPos(x, y, z));
+                    for (int z = minZ; z <= maxZ; z++) {
+                        BlockPos p = new BlockPos(x, y, z);
+                        if (BlockUtil.isReplaceable(client.level, p))
+                            queue.add(p);  // 只加入可放置的位置，跳过已有方块
+                    }
                 queue.sort(Comparator.comparingDouble(p -> BlockUtil.distanceTo(client, p)));
             } catch (NumberFormatException e) {
                 client.player.sendSystemMessage(Component.literal("[MC BOT] fill 坐标必须是数字"));
@@ -196,7 +199,7 @@ public class BuilderModule extends Module {
     }
 
     private boolean placeBlock(Minecraft client, BlockPos pos) {
-        if (!BlockUtil.isAir(client.level, pos)) return true;  // 已有方块，跳过
+        if (!BlockUtil.isReplaceable(client.level, pos)) return true;  // 不可替换（实心），跳过
         BlockPos support = pos.below();
         if (BlockUtil.isAir(client.level, support)) return false;  // 下方无支撑，稍后重试
         Vec3 face = new Vec3(support.getX() + 0.5, support.getY() + 1.0, support.getZ() + 0.5);
