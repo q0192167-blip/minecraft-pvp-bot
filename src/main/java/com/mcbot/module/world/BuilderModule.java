@@ -17,6 +17,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -30,6 +31,7 @@ public class BuilderModule extends Module {
     private final List<BlockPos> queue = new ArrayList<>();
     private int idx = 0;
     private int tickCount = 0;
+    private int stallCount = 0;
 
     // 建筑方块优先级（按顺序取背包里第一个有的）
     private static final List<Item> BUILD_ITEMS = List.of(
@@ -41,39 +43,70 @@ public class BuilderModule extends Module {
                 ModuleCategory.WORLD);
     }
 
-    /** args[0]=shape, args[1]=w, args[2]=l(or h), args[3]=h(for box). */
+    /** args[0]=shape; platform/wall/pillar/box: args[1]=w,args[2]=l(or h),args[3]=h; fill: args[1..5]=x1,z1,x2,z2,y */
     public boolean startBuild(String[] args) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return false;
         if (args == null || args.length < 2) {
-            client.player.sendSystemMessage(Component.literal("[MC BOT] 建筑参数不足：需要形状+尺寸，如 platform 3 3"));
+            client.player.sendSystemMessage(Component.literal("[MC BOT] 建筑参数不足：如 platform 3 3 或 fill x1 z1 x2 z2 y"));
             return false;
         }
         shape = args[0].toLowerCase();
-        int w, l, h;
-        try {
-            w = Math.max(1, Integer.parseInt(args[1]));
-            l = args.length > 2 ? Math.max(1, Integer.parseInt(args[2])) : w;
-            h = args.length > 3 ? Math.max(1, Integer.parseInt(args[3])) : 1;
-        } catch (NumberFormatException e) {
-            client.player.sendSystemMessage(Component.literal("[MC BOT] 尺寸必须是数字"));
-            return false;
-        }
-        // 尺寸上限，避免超大建筑卡死
-        if (w > 32 || l > 32 || h > 16) {
-            client.player.sendSystemMessage(Component.literal("[MC BOT] 尺寸过大（宽/长 ≤32，高 ≤16）"));
-            return false;
-        }
         queue.clear();
-        generateQueue(client, shape, w, l, h);
+
+        if (shape.equals("fill")) {
+            // fill x1 z1 x2 z2 y：在矩形范围铺一层
+            if (args.length < 6) {
+                client.player.sendSystemMessage(Component.literal("[MC BOT] fill 需要 5 个坐标参数：fill x1 z1 x2 z2 y"));
+                return false;
+            }
+            try {
+                int x1 = Integer.parseInt(args[1]);
+                int z1 = Integer.parseInt(args[2]);
+                int x2 = Integer.parseInt(args[3]);
+                int z2 = Integer.parseInt(args[4]);
+                int y  = Integer.parseInt(args[5]);
+                int minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
+                int minZ = Math.min(z1, z2), maxZ = Math.max(z1, z2);
+                int total = (maxX - minX + 1) * (maxZ - minZ + 1);
+                if (total > 4096) {
+                    client.player.sendSystemMessage(Component.literal("[MC BOT] 填充范围过大（" + total + " 格，上限 4096）"));
+                    return false;
+                }
+                for (int x = minX; x <= maxX; x++)
+                    for (int z = minZ; z <= maxZ; z++)
+                        queue.add(new BlockPos(x, y, z));
+                queue.sort(Comparator.comparingDouble(p -> BlockUtil.distanceTo(client, p)));
+            } catch (NumberFormatException e) {
+                client.player.sendSystemMessage(Component.literal("[MC BOT] fill 坐标必须是数字"));
+                return false;
+            }
+        } else {
+            int w, l, h;
+            try {
+                w = Math.max(1, Integer.parseInt(args[1]));
+                l = args.length > 2 ? Math.max(1, Integer.parseInt(args[2])) : w;
+                h = args.length > 3 ? Math.max(1, Integer.parseInt(args[3])) : 1;
+            } catch (NumberFormatException e) {
+                client.player.sendSystemMessage(Component.literal("[MC BOT] 尺寸必须是数字"));
+                return false;
+            }
+            if (w > 32 || l > 32 || h > 16) {
+                client.player.sendSystemMessage(Component.literal("[MC BOT] 尺寸过大（宽/长 ≤32，高 ≤16）"));
+                return false;
+            }
+            generateQueue(client, shape, w, l, h);
+        }
+
         if (queue.isEmpty()) {
-            client.player.sendSystemMessage(Component.literal("[MC BOT] 无法生成建筑蓝图，请换个形状"));
+            client.player.sendSystemMessage(Component.literal("[MC BOT] 无法生成建筑蓝图，请检查参数"));
             return false;
         }
         idx = 0;
         tickCount = 0;
+        stallCount = 0;
         building = true;
-        client.player.sendSystemMessage(Component.literal("[MC BOT] 开始建造 " + shape + " " + w + "x" + l + "x" + h + "（共 " + queue.size() + " 格）"));
+        client.player.sendSystemMessage(Component.literal("[MC BOT] 开始建造 " + shape + "（共 " + queue.size() + " 格）"));
         return true;
     }
 
@@ -149,7 +182,17 @@ public class BuilderModule extends Module {
             return;
         }
 
-        if (placeBlock(client, queue.get(idx))) idx++;
+        BlockPos pos = queue.get(idx);
+        double dist = BlockUtil.distanceTo(client, pos);
+        if (dist > 6.0) {
+            if (++stallCount > 100) {
+                stallCount = 0;
+                client.player.sendSystemMessage(Component.literal("[MC BOT] 目标区域太远（" + (int) dist + " 格），请靠近后继续"));
+            }
+            return;
+        }
+        stallCount = 0;
+        if (placeBlock(client, pos)) idx++;
     }
 
     private boolean placeBlock(Minecraft client, BlockPos pos) {
