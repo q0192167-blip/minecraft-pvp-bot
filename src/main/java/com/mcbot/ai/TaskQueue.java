@@ -36,6 +36,7 @@ public class TaskQueue {
     private TaskExecutor executor = null;   // active executor for GATHER/TRAVEL tasks
     private int taskTimeout = 0;
     private int progressTimer = 0;
+    private final Map<String, Boolean> moduleWasEnabled = new HashMap<>(); // 记录 AI 开启模块前的状态
     private static final int MAX_TASK_TICKS = 12000; // 10 minutes max per task
 
     public void add(Task task) { queue.addLast(task); }
@@ -76,16 +77,14 @@ public class TaskQueue {
         switch (task.type) {
             case MINE -> {
                 AutoMineModule mine = (AutoMineModule) mm.getModule("AutoMine");
+                moduleWasEnabled.put("AutoMine", mine.isEnabled());
                 applyMineTarget(mine, task.args.length > 0 ? task.args[0] : "diamond");
                 mine.enable();
             }
             case NAVIGATE -> {
-                if (task.args.length >= 2) {
-                    int x = Integer.parseInt(task.args[0]);
-                    int z = Integer.parseInt(task.args[1]);
-                    BaritoneAPI.getProvider().getPrimaryBaritone()
-                            .getCustomGoalProcess().setGoalAndPath(new GoalXZ(x, z));
-                }
+                executor = TravelExecutor.fromArgs(task.args);
+                if (executor == null) { failCurrent(client, "bad coordinates"); return; }
+                executor.start(client);
             }
             case GATHER -> {
                 String item = task.args.length > 0 ? task.args[0] : "diamond";
@@ -107,6 +106,7 @@ public class TaskQueue {
                 executor.start(client);
             }
             case FARM -> {
+                moduleWasEnabled.put("AutoFarm", mm.getModule("AutoFarm").isEnabled());
                 mm.getModule("AutoFarm").enable();
             }
             case BUILD -> {
@@ -117,15 +117,17 @@ public class TaskQueue {
                 }
             }
             case FIGHT -> {
+                moduleWasEnabled.put("KillAura", mm.getModule("KillAura").isEnabled());
                 mm.getModule("KillAura").enable();
             }
             case EXPLORE -> {
+                moduleWasEnabled.put("Exploration", mm.getModule("Exploration").isEnabled());
                 mm.getModule("Exploration").enable();
             }
             case WAIT -> {
-                // Just tick until timeout (args[0] = ticks to wait)
-                int waitTicks = task.args.length > 0 ? Integer.parseInt(task.args[0]) : 20;
-                taskTimeout = MAX_TASK_TICKS - waitTicks; // complete after N ticks
+                int waitTicks = 20;
+                if (task.args.length > 0) { try { waitTicks = Integer.parseInt(task.args[0]); } catch (NumberFormatException ignored) {} }
+                taskTimeout = -Math.max(1, Math.min(waitTicks, 200)); // 负值=还需等待的 tick 数
             }
             case CHAT -> {
                 if (task.args.length > 0 && client.player != null) {
@@ -164,12 +166,9 @@ public class TaskQueue {
             case MINE -> {
                 // Complete when Baritone stops (area exhausted) or inventory full
                 done = !BaritoneAPI.getProvider().getPrimaryBaritone().getMineProcess().isActive();
-                if (done) mm.getModule("AutoMine").disable();
+                if (done && !moduleWasEnabled.getOrDefault("AutoMine", false)) mm.getModule("AutoMine").disable();
             }
-            case NAVIGATE -> {
-                done = !BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().isPathing();
-            }
-            case GATHER, TRAVEL, CRAFT -> {
+            case GATHER, TRAVEL, NAVIGATE, CRAFT -> {
                 if (executor == null) { done = true; break; }
                 TaskExecutor.Status s = executor.tick(client);
                 if (++progressTimer > 40) {   // ~2s progress updates
@@ -191,7 +190,7 @@ public class TaskQueue {
             case FARM -> {
                 // Farm for a fixed duration or until crops done
                 done = taskTimeout > 600; // 30 seconds
-                if (done) mm.getModule("AutoFarm").disable();
+                if (done && !moduleWasEnabled.getOrDefault("AutoFarm", false)) mm.getModule("AutoFarm").disable();
             }
             case BUILD -> {
                 BuilderModule builder = (BuilderModule) mm.getModule("Builder");
@@ -199,13 +198,13 @@ public class TaskQueue {
             }
             case FIGHT -> {
                 done = taskTimeout > 200; // fight for 10 seconds then move on
-                if (done) mm.getModule("KillAura").disable();
+                if (done && !moduleWasEnabled.getOrDefault("KillAura", false)) mm.getModule("KillAura").disable();
             }
             case EXPLORE -> {
                 done = taskTimeout > 2400; // explore for 2 minutes
-                if (done) mm.getModule("Exploration").disable();
+                if (done && !moduleWasEnabled.getOrDefault("Exploration", false)) mm.getModule("Exploration").disable();
             }
-            case WAIT -> done = true; // already handled via timeout
+            case WAIT -> done = taskTimeout >= 0; // 从负值递增到 0 即完成
         }
 
         if (done) {
@@ -236,6 +235,9 @@ public class TaskQueue {
             case "emerald"  -> mine.mineEmeralds();
             case "ancient"  -> mine.mineAncient();
             case "coal"     -> mine.mineCoal();
+            case "copper"   -> mine.mineCopper();
+            case "redstone" -> mine.mineRedstone();
+            case "lapis"    -> mine.mineLapis();
             case "obsidian" -> mine.mineObsidian();
             default         -> mine.mineDiamonds();
         }
