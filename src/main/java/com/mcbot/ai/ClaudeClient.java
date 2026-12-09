@@ -57,7 +57,7 @@ public class ClaudeClient {
      * Returns a CompletableFuture<String> with the raw JSON task list.
      * Call this off the main thread.
      */
-    public static CompletableFuture<String> planTasks(String playerGoal, String inventorySummary) {
+    public static CompletableFuture<String> planTasks(String playerGoal, String inventorySummary, String position) {
         return CompletableFuture.supplyAsync(() -> {
             String key = resolveKey();
             if (key.isBlank()) {
@@ -65,7 +65,7 @@ public class ClaudeClient {
             }
 
             String systemPrompt = buildSystemPrompt();
-            String userMessage  = buildUserMessage(playerGoal, inventorySummary);
+            String userMessage  = buildUserMessage(playerGoal, inventorySummary, position);
             // 记录历史（保留最近 5 条，供下次作为上下文）
             HISTORY.add(playerGoal);
             while (HISTORY.size() > HISTORY_MAX) HISTORY.remove(0);
@@ -82,7 +82,7 @@ public class ClaudeClient {
 
     // ── Request building ──────────────────────────────────────────────────
 
-    private static String buildUserMessage(String goal, String inventory) {
+    private static String buildUserMessage(String goal, String inventory, String position) {
         StringBuilder sb = new StringBuilder();
         if (!HISTORY.isEmpty()) {
             sb.append("Previous goals (context of earlier requests):\n");
@@ -91,6 +91,7 @@ public class ClaudeClient {
             }
             sb.append("\n");
         }
+        sb.append("Player current position (x,y,z): ").append(position).append("\n");
         sb.append("Player goal: ").append(goal).append("\n\nInventory: ").append(inventory);
         return sb.toString();
     }
@@ -117,6 +118,12 @@ public class ClaudeClient {
 
                 Keep task lists SHORT (3-6 tasks max). Prioritise the most direct path to the goal.
                 Output ONLY the JSON array. No explanation, no markdown.
+
+                CRITICAL constraints — you are a client-side bot with LIMITED perception and reach:
+                - You can only see and act NEAR the player (about 6 blocks). You cannot see distant terrain.
+                - Placing blocks works only within ~6 blocks of the player. For a distant build/fill target, FIRST TRAVEL close to it, THEN build.
+                - Do NOT invent coordinates for places you have not been told about. Build/fill relative to the player's current position unless the goal gives explicit coordinates.
+                - Use ONLY materials listed in the player's Inventory. Never assume unlimited blocks.
 
                 Example for "get me 3 diamonds then come home":
                 [
