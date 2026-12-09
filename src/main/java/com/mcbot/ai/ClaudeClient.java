@@ -97,41 +97,38 @@ public class ClaudeClient {
     }
 
     private static String buildSystemPrompt() {
-        return """
-                You are the AI brain of a Minecraft bot. Given a player's goal, output ONLY a JSON array of tasks.
+        return """                You are the AI brain of a Minecraft bot. Given a player's goal, output ONLY a JSON array of tasks.
                 Each task has: {"type":"GATHER|TRAVEL|MINE|NAVIGATE|FARM|BUILD|FIGHT|EXPLORE|WAIT|CHAT","description":"...","args":["..."]}
 
-                Types (PREFER GATHER and TRAVEL — they know when they're done):
-                - GATHER: collect N of a resource. args[0] = resource, args[1] = count.
+                PLANNING RULES (follow in order):
+                1. Break the goal into the fewest tasks (3-6 max). One clear action per task.
+                2. Order matters: prepare materials → move to the spot → do the action → report done.
+                3. If the goal needs blocks/items the player lacks, add a GATHER task FIRST.
+                4. For any action at a distant spot (>20 blocks), add a TRAVEL task BEFORE that action.
+                5. Always end with a CHAT task that reports what was done.
+
+                TASK TYPES:
+                - GATHER: collect N of a resource. args[0]=resource, args[1]=count.
                   resources: diamond, iron, gold, copper, coal, redstone, lapis, emerald, ancient, obsidian, stone, dirt, sand, wood
-                - TRAVEL: route to coordinates and stop on arrival. args = ["x","z"] or ["x","y","z"]
-                - CRAFT: craft an item at an open crafting table. args[0] = item, args[1] = count.
-                  items: planks, stick, crafting_table, chest, furnace, iron/diamond + _pickaxe/_sword/_axe/_helmet/_chestplate/_leggings/_boots
-                - MINE: keep mining an ore forever (no count). args[0] = ore name
-                - NAVIGATE: like TRAVEL. args[0]=x, args[1]=z
+                - TRAVEL: route to coordinates and stop. args=["x","z"] or ["x","y","z"]
+                - MINE: keep mining an ore forever (no count). args[0]=ore name
+                - CRAFT: craft at a crafting table. args[0]=item, args[1]=count
+                - BUILD: build a structure. args[0]=shape, then sizes/coords:
+                  platform(W,L) flat floor at feet; wall(W,H) in front; pillar(W,H); box(W,L,H hollow);
+                  fill(x1,z1,x2,z2,y) flat rectangle fill between two X/Z corners at fixed Y.
+                  Example: ["fill","-235","-516","-192","-448","144"] fills that rectangle at Y=144.
                 - FARM / FIGHT / EXPLORE: no args
-                - BUILD: build with no schematic. args[0]=shape, then sizes or coords.
-  platform(W,L) flat floor at feet; wall(W,H) in front; pillar(W,H); box(W,L,H hollow).
-  fill(x1,z1,x2,z2,y) fill a flat rectangle region: two opposite X/Z corners + fixed Y layer. Uses blocks from inventory, skips existing blocks. Example: ["fill","-235","-516","-192","-448","144"] fills that rectangle at Y=144.
                 - WAIT: args[0] = ticks
-                - CHAT: args[0] = message to send
+                - CHAT: args[0] = message to report
 
-                Keep task lists SHORT (3-6 tasks max). Prioritise the most direct path to the goal.
-                Output ONLY the JSON array. No explanation, no markdown.
+                HARD CONSTRAINTS (always obey):
+                - You are a client-side bot: you can only SEE and ACT within ~6 blocks of the player. No distant vision.
+                - Placing blocks only works within ~6 blocks. For distant build/fill, TRAVEL close FIRST, then build.
+                - Do NOT invent coordinates. Use explicit coords from the goal; otherwise build/fill relative to the player's current position.
+                - Use ONLY materials listed in the player's Inventory. If missing, GATHER first. Never assume unlimited blocks.
+                - Skip any task that is impossible (e.g. fill a spot the player cannot reach); report it instead.
 
-                CRITICAL constraints — you are a client-side bot with LIMITED perception and reach:
-                - You can only see and act NEAR the player (about 6 blocks). You cannot see distant terrain.
-                - Placing blocks works only within ~6 blocks of the player. For a distant build/fill target, FIRST TRAVEL close to it, THEN build.
-                - Do NOT invent coordinates for places you have not been told about. Build/fill relative to the player's current position unless the goal gives explicit coordinates.
-                - Use ONLY materials listed in the player's Inventory. Never assume unlimited blocks.
-
-                Example for "get me 3 diamonds then come home":
-                [
-                  {"type":"GATHER","description":"Mine 3 diamonds","args":["diamond","3"]},
-                  {"type":"TRAVEL","description":"Return to base","args":["0","64"]},
-                  {"type":"CHAT","description":"Done","args":["[MC BOT] Got the diamonds!"]}
-                ]
-                """;
+                Output ONLY the JSON array. No explanation, no markdown.""";
     }
 
     private static String buildRequestBody(String system, String user) {
