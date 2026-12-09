@@ -14,20 +14,37 @@ import java.util.concurrent.CompletableFuture;
  * a list of tasks as JSON for the TaskQueue to execute.
  *
  * ─── SETUP ───────────────────────────────────────────────────────────────
- * 1. Get your API key from https://console.anthropic.com/
- * 2. Paste it into API_KEY below (or set MC_BOT_CLAUDE_KEY env variable)
+ * 在 config/mcbot-brain.json 里配置网关、模型和 Key（自由切换，无需重新构建）：
+ *   {"apiUrl":"http://127.0.0.1:7863/v1/chat/completions","model":"cn:deepseek-v4.1-flash","apiKey":"..."}
+ * 不写配置文件则用下面的默认值。
  * ─────────────────────────────────────────────────────────────────────────
  */
 public class ClaudeClient {
 
-    // ← PASTE YOUR API KEY HERE (or leave blank and set env var MC_BOT_CLAUDE_KEY)
-    private static final String API_KEY = "";
-
-    private static final String API_URL = "https://api.anthropic.com/v1/messages";
-    private static final String MODEL   = "claude-haiku-4-5-20251001"; // cheapest, fast
-    private static final int    MAX_TOKENS = 512;
+    // 可配置：从 config/mcbot-brain.json 读取，改配置即可切换网关/模型/Key
+    private static String apiUrl   = "http://127.0.0.1:7863/v1/chat/completions";
+    private static String model    = "cn:deepseek-v4.1-flash";
+    private static String apiKey   = "sk-98d3359e3b0ba67926e4bdd9a8a3293f96bdb8f6";
+    private static final int MAX_TOKENS = 1024;
 
     private static final Gson GSON = new GsonBuilder().create();
+
+    static {
+        loadConfig();
+    }
+
+    private static void loadConfig() {
+        File cfgFile = new File("config/mcbot-brain.json");
+        if (!cfgFile.exists()) return;
+        try (Reader reader = new FileReader(cfgFile, StandardCharsets.UTF_8)) {
+            JsonObject cfg = GSON.fromJson(reader, JsonObject.class);
+            if (cfg.has("apiUrl")) apiUrl = cfg.get("apiUrl").getAsString();
+            if (cfg.has("model"))  model  = cfg.get("model").getAsString();
+            if (cfg.has("apiKey")) apiKey = cfg.get("apiKey").getAsString();
+        } catch (Exception e) {
+            // 配置读取失败则用默认值
+        }
+    }
 
     /**
      * Sends the player's natural-language goal to Claude.
@@ -88,11 +105,14 @@ public class ClaudeClient {
 
     private static String buildRequestBody(String system, String user) {
         JsonObject body = new JsonObject();
-        body.addProperty("model", MODEL);
+        body.addProperty("model", model);
         body.addProperty("max_tokens", MAX_TOKENS);
-        body.addProperty("system", system);
 
         JsonArray messages = new JsonArray();
+        JsonObject sysMsg = new JsonObject();
+        sysMsg.addProperty("role", "system");
+        sysMsg.addProperty("content", system);
+        messages.add(sysMsg);
         JsonObject userMsg = new JsonObject();
         userMsg.addProperty("role", "user");
         userMsg.addProperty("content", user);
@@ -103,12 +123,11 @@ public class ClaudeClient {
     }
 
     private static String sendRequest(String apiKey, String body) throws Exception {
-        URL url = new URL(API_URL);
+        URL url = new URL(apiUrl);
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setRequestMethod("POST");
         conn.setRequestProperty("Content-Type", "application/json");
-        conn.setRequestProperty("x-api-key", apiKey);
-        conn.setRequestProperty("anthropic-version", "2023-06-01");
+        conn.setRequestProperty("Authorization", "Bearer " + apiKey);
         conn.setDoOutput(true);
         conn.setConnectTimeout(10000);
         conn.setReadTimeout(20000);
@@ -126,17 +145,15 @@ public class ClaudeClient {
 
     private static String extractContent(String response) {
         JsonObject obj = GSON.fromJson(response, JsonObject.class);
-        JsonArray content = obj.getAsJsonArray("content");
-        if (content != null && !content.isEmpty()) {
-            return content.get(0).getAsJsonObject().get("text").getAsString();
+        JsonArray choices = obj.getAsJsonArray("choices");
+        if (choices != null && !choices.isEmpty()) {
+            return choices.get(0).getAsJsonObject().get("message").getAsJsonObject().get("content").getAsString();
         }
-        return errorJson("Empty response from Claude");
+        return errorJson("Empty response from API");
     }
 
     private static String resolveKey() {
-        if (!API_KEY.isBlank()) return API_KEY;
-        String env = System.getenv("MC_BOT_CLAUDE_KEY");
-        return env != null ? env : "";
+        return apiKey;
     }
 
     private static String errorJson(String msg) {
