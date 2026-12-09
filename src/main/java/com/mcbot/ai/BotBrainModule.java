@@ -8,6 +8,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
 
+import net.minecraft.core.BlockPos;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -70,10 +73,10 @@ public class BotBrainModule extends Module {
             client.player.sendSystemMessage(Component.literal("[MC BOT Brain] Thinking about: " + goal + "..."));
         }
 
+        if (client.player == null) return;
         String inventory = buildInventorySummary(client);
-        String position = client.player.blockPosition().getX() + "," +
-                client.player.blockPosition().getY() + "," +
-                client.player.blockPosition().getZ();
+        BlockPos pos = client.player.blockPosition();
+        String position = pos.getX() + "," + pos.getY() + "," + pos.getZ();
         pendingPlan = ClaudeClient.planTasks(goal, inventory, position);
         enable();
     }
@@ -82,21 +85,24 @@ public class BotBrainModule extends Module {
         try {
             JsonArray tasks = GSON.fromJson(json, JsonArray.class);
             for (JsonElement el : tasks) {
+                if (!el.isJsonObject()) continue;
                 JsonObject obj = el.getAsJsonObject();
+                if (!obj.has("type") || !obj.get("type").isJsonPrimitive()) continue;
                 String typeStr = obj.get("type").getAsString();
                 String desc    = obj.has("description") ? obj.get("description").getAsString() : typeStr;
 
                 String[] args = new String[0];
-                if (obj.has("args")) {
+                if (obj.has("args") && obj.get("args").isJsonArray()) {
                     JsonArray argsArr = obj.getAsJsonArray("args");
-                    args = new String[argsArr.size()];
-                    for (int i = 0; i < argsArr.size(); i++) {
-                        args[i] = argsArr.get(i).getAsString();
+                    List<String> list = new ArrayList<>();
+                    for (JsonElement a : argsArr) {
+                        if (a.isJsonPrimitive()) list.add(a.getAsString());
                     }
+                    args = list.toArray(new String[0]);
                 }
 
                 Task.Type type;
-                try { type = Task.Type.valueOf(typeStr); }
+                try { type = Task.Type.valueOf(typeStr.trim().toUpperCase()); }
                 catch (IllegalArgumentException e) { continue; }
 
                 taskQueue.add(new Task(type, desc, args));
@@ -106,9 +112,9 @@ public class BotBrainModule extends Module {
                 client.player.sendSystemMessage(Component.literal(
                         "[MC BOT Brain] Plan ready — " + taskQueue.size() + " tasks."));
             }
-        } catch (JsonSyntaxException e) {
+        } catch (Exception e) {
             if (client.player != null) {
-                client.player.sendSystemMessage(Component.literal("[MC BOT Brain] Couldn't parse plan: " + json));
+                client.player.sendSystemMessage(Component.literal("[MC BOT Brain] Couldn't parse plan: " + e.getMessage()));
             }
         }
     }
@@ -120,7 +126,7 @@ public class BotBrainModule extends Module {
             ItemStack stack = client.player.getInventory().getItem(i);
             if (!stack.isEmpty()) {
                 sb.append(stack.getCount()).append("x ")
-                  .append(stack.getItem().toString()).append(", ");
+                  .append(stack.getDisplayName().getString()).append(", ");
             }
         }
         return sb.length() > 0 ? sb.substring(0, Math.min(sb.length(), 500)) : "empty";
