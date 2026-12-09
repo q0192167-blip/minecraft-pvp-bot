@@ -31,6 +31,7 @@ public class AutoFarmModule extends Module {
     private static final int    HARVEST_TICKS  = 3;  // ticks between harvest actions
 
     private int cooldown = 0;
+    private BlockPos pendingReplant = null;
 
     public AutoFarmModule() {
         super("AutoFarm", "Harvests mature crops and replants — fully autonomous.", ModuleCategory.WORLD);
@@ -43,9 +44,19 @@ public class AutoFarmModule extends Module {
 
     @Override
     protected void onTick(Minecraft client) {
-        assert client.player != null;
-        assert client.level != null;
-        assert client.gameMode != null;
+        if (client.player == null || client.level == null || client.gameMode == null) return;
+
+        // 先处理待重新种植（等作物消失后）
+        if (pendingReplant != null) {
+            if (client.level.getBlockState(pendingReplant).isAir()) {
+                BlockPos farmland = pendingReplant.below();
+                if (BlockUtil.isFarmland(client.level, farmland)) {
+                    replant(client, pendingReplant, farmland);
+                }
+                pendingReplant = null;
+            }
+            return;
+        }
 
         if (cooldown > 0) { cooldown--; return; }
 
@@ -83,21 +94,12 @@ public class AutoFarmModule extends Module {
 
         // Harvest: attack the crop block (left-click)
         client.gameMode.startDestroyBlock(crop, Direction.UP);
-
-        // After harvesting, replant on next tick
         cooldown = HARVEST_TICKS;
-
-        // Check what was there and replant
-        BlockPos farmlandPos = crop.below();
-        if (BlockUtil.isFarmland(client.level, farmlandPos)
-                && client.level.getBlockState(crop).isAir()) {
-            replant(client, crop, farmlandPos);
-        }
+        pendingReplant = crop; // 记录，下轮 tick 等作物消失后再重新种植
     }
 
     private void replant(Minecraft client, BlockPos cropPos, BlockPos farmlandPos) {
-        assert client.gameMode != null;
-        assert client.player != null;
+        if (client.gameMode == null || client.player == null) return;
 
         // Switch to appropriate seed
         boolean hasSeed = InventoryUtil.switchToItem(client, Items.WHEAT_SEEDS)
