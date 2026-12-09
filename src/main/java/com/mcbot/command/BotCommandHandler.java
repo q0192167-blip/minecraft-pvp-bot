@@ -21,7 +21,7 @@ import net.minecraft.network.chat.Component;
  *   #bot on / #bot off               — enable / disable all modules
  *   #bot <module>                    — toggle a module by name
  *   #bot mine <ore>                  — start mining specific ore
- *   #bot build <schematic>           — build a schematic
+ *   #bot build <shape> <size...>    — build platform/wall/pillar/box
  *   #bot goto <x> <z>               — navigate to coordinates
  *   #bot explore                     — start world exploration
  *   #bot brain <goal>                — AI brain: natural language goal
@@ -163,10 +163,11 @@ public class BotCommandHandler {
         if (!brain.isEnabled()) brain.enable();
     }
 
-    private void handleBuild(Minecraft client, String schematic) {
-        if (schematic.isBlank()) { say(client, "Usage: #bot build <schematic name>"); return; }
+    private void handleBuild(Minecraft client, String args) {
+        String[] parts = args.trim().split("\\s+");
+        if (parts.length < 2) { say(client, "Usage: #bot build <shape> <size...> (platform/wall/pillar/box)"); return; }
         BuilderModule builder = (BuilderModule) moduleManager.getModule("Builder");
-        builder.startBuild(schematic);
+        builder.startBuild(parts);
         if (!builder.isEnabled()) builder.enable();
     }
 
@@ -322,7 +323,7 @@ public class BotCommandHandler {
         say(client, "§e#bot craft <item> [count]      §7— craft at an open table (iron_chestplate, etc.)");
         say(client, "§e#bot mine <ore>                §7— mine an ore forever (no count)");
         say(client, "§e#bot goto <x> <z>              §7— navigate to coords");
-        say(client, "§e#bot build <schematic>         §7— build from .nbt file");
+        say(client, "§e#bot build <shape> <size...>    §7— build a simple structure");
         say(client, "§e#bot farm / explore            §7— toggle auto farm / exploration");
         say(client, "§e#bot killaura / crystal / mace §7— toggle combat modules");
         say(client, "§e#bot pearl / grapple           §7— pearl-catch / fishing-rod yank");
