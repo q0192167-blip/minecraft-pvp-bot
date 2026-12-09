@@ -169,7 +169,8 @@ public class ClaudeClient {
 
         int status = conn.getResponseCode();
         InputStream is = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
-        String response = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        String response = "";
+        if (is != null) response = new String(is.readAllBytes(), StandardCharsets.UTF_8);
         if (status >= 400) throw new IOException("HTTP " + status + ": " + response);
         return response;
     }
