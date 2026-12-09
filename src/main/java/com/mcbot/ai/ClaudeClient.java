@@ -7,6 +7,8 @@ import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -28,6 +30,10 @@ public class ClaudeClient {
     private static final int MAX_TOKENS = 1024;
 
     private static final Gson GSON = new GsonBuilder().create();
+
+    // 记忆：保留最近的目标，让 AI 有上下文
+    private static final List<String> HISTORY = new ArrayList<>();
+    private static final int HISTORY_MAX = 5;
 
     static {
         loadConfig();
@@ -59,7 +65,10 @@ public class ClaudeClient {
             }
 
             String systemPrompt = buildSystemPrompt();
-            String userMessage  = "Player goal: " + playerGoal + "\n\nInventory: " + inventorySummary;
+            String userMessage  = buildUserMessage(playerGoal, inventorySummary);
+            // 记录历史（保留最近 5 条，供下次作为上下文）
+            HISTORY.add(playerGoal);
+            while (HISTORY.size() > HISTORY_MAX) HISTORY.remove(0);
 
             try {
                 String requestBody = buildRequestBody(systemPrompt, userMessage);
@@ -72,6 +81,19 @@ public class ClaudeClient {
     }
 
     // ── Request building ──────────────────────────────────────────────────
+
+    private static String buildUserMessage(String goal, String inventory) {
+        StringBuilder sb = new StringBuilder();
+        if (!HISTORY.isEmpty()) {
+            sb.append("Previous goals (context of earlier requests):\n");
+            for (String h : HISTORY) {
+                sb.append("- ").append(h).append("\n");
+            }
+            sb.append("\n");
+        }
+        sb.append("Player goal: ").append(goal).append("\n\nInventory: ").append(inventory);
+        return sb.toString();
+    }
 
     private static String buildSystemPrompt() {
         return """
